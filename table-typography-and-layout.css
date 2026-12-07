@@ -1,0 +1,314 @@
+/* @settings
+
+name: 表格排版与宽屏优化
+id: table-typography-and-layout
+settings:
+  -
+    id: custom-table-max-width
+    title: 表格自身最大宽度上限 (%)
+    description: 仅限制 <table> 本体的最大宽度（100 = 限制在正文宽度内并自动折行；140~250 = 允许表格本体超过正文宽度，此时渲染区域仍锁定在正文宽度内并在底部出现横向滚动条）
+    type: variable-number-slider
+    default: 140
+    min: 50
+    max: 250
+    step: 5
+  -
+    id: custom-table-height-limit
+    title: 启用表格高度限制
+    description: 关闭时为无限高度（完整展示所有行，绝不出现竖向滚动条）；开启后按下方滑块限制最大高度
+    type: class-toggle
+    default: false
+  -
+    id: custom-table-max-height
+    title: 表格最大高度上限 (vh)
+    description: 仅在开启上方“启用表格高度限制”后生效，超出此高度时触发内部竖向滚动
+    type: variable-number-slider
+    default: 60
+    min: 20
+    max: 100
+    step: 5
+    format: vh
+  -
+    id: custom-table-sticky-header
+    title: 纵向滚动时冻结首行（表头）
+    description: 开启后，当表格触发竖向滚动时，表头自动固定在顶部
+    type: class-toggle
+    default: true
+  -
+    id: custom-table-style-header
+    title: 自动强调首行（表头）
+    description: 开启后为表头添加独立背景色、加粗字体与底部分割线
+    type: class-toggle
+    default: true
+  -
+    id: custom-table-header-bg
+    title: 首行表头背景色
+    description: 建议使用不透明纯色，确保开启首行冻结滚动时下方文字不会透出
+    type: variable-themed-color
+    format: hex
+    default-light: '#eef1f5'
+    default-dark: '#1e2430'
+  -
+    id: custom-table-hide-outline
+    title: 隐藏单元格编辑聚焦红框
+    description: 点击编辑单元格时去掉外围高亮边框，消除跳动感
+    type: class-toggle
+    default: true
+  -
+    id: custom-table-line-height
+    title: 表格内行高
+    description: 默认 1.5，与正文排版保持一致
+    type: variable-number-slider
+    default: 1.5
+    min: 1.1
+    max: 2.0
+    step: 0.05
+  -
+    id: custom-table-padding-v
+    title: 单元格上下内边距 (px)
+    description: 调节单元格上下留白高度
+    type: variable-number-slider
+    default: 6
+    min: 2
+    max: 16
+    step: 1
+    format: px
+  -
+    id: custom-table-padding-h
+    title: 单元格左右内边距 (px)
+    description: 调节单元格左右留白宽度
+    type: variable-number-slider
+    default: 10
+    min: 4
+    max: 24
+    step: 2
+    format: px
+
+*/
+
+/* =========================================================
+   1. 默认变量与基础排版统一（阅读态 + 单元格编辑态）
+   ========================================================= */
+body {
+  --custom-table-max-width: 140;
+  --custom-table-max-height: 60vh;
+  --custom-table-header-bg: #1e2430;
+  --custom-table-line-height: 1.5;
+  --custom-table-padding-v: 6px;
+  --custom-table-padding-h: 10px;
+
+  --table-line-height: var(--custom-table-line-height);
+  --table-text-size: var(--font-text-size);
+}
+
+body.theme-light {
+  --custom-table-header-bg: #eef1f5;
+}
+
+/* 统一单元格内编辑态（CodeMirror 实例）的字体与行高，消除点击跳动 */
+.markdown-source-view.mod-cm6 .cm-table-widget .table-cell-wrapper .cm-editor .cm-content,
+.markdown-source-view.mod-cm6 .cm-table-widget .table-cell-wrapper .cm-line {
+  font-family: var(--font-text) !important;
+  font-size: var(--font-text-size) !important;
+  line-height: var(--custom-table-line-height) !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* 统一阅读态与编辑态的单元格内边距与行高 */
+.markdown-rendered td,
+.markdown-rendered th,
+.cm-table-widget td,
+.cm-table-widget th {
+  padding: var(--custom-table-padding-v) var(--custom-table-padding-h) !important;
+  line-height: var(--custom-table-line-height) !important;
+}
+
+/* =========================================================
+   2. 渲染区域与表格本体双层解耦
+      - 渲染区域（外层壳/滚动容器）：严格限定在正文宽度 100% 内，左对齐正文首字
+      - 表格本体（<table>）：可小于渲染区域（紧凑自适应），也可按滑块超出并在渲染区内横向滚动
+   ========================================================= */
+.markdown-source-view.mod-cm6,
+.markdown-preview-view {
+  container-type: inline-size;
+  --table-ref-width: calc(100cqw - 80px);
+}
+
+.markdown-source-view.mod-cm6.is-readable-line-width,
+.markdown-preview-view.is-readable-line-width {
+  --table-ref-width: min(var(--file-line-width, 700px), calc(100cqw - 80px));
+}
+
+/* 实时预览外层壳：严格锁定在正文宽度 100% 内，清零横向内边距以对齐正文首字 */
+.markdown-source-view.mod-cm6 .cm-content > .cm-table-widget {
+  display: block !important;
+  box-sizing: border-box !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+
+/* 唯一渲染/滚动容器：宽度上限严格为正文 100%，归零顶部与四周内边距，消除无用滚动条 */
+.markdown-source-view.mod-cm6 .cm-content > .cm-table-widget .table-wrapper,
+.markdown-preview-view .markdown-preview-section > div:has(> table),
+.markdown-preview-view .markdown-preview-section > .el-table {
+  display: block !important;
+  box-sizing: border-box !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+
+/* 防止 Live Preview 下内置的加行/加列按钮（.table-row-btn / .table-col-btn）超出 .table-wrapper 右/下边缘，
+   从而在未触发超限时也强行撑出无用的横向或纵向滚动条 */
+.markdown-source-view.mod-cm6 .cm-table-widget .table-wrapper .table-row-btn {
+  top: auto !important;
+  bottom: 0 !important;
+  inset-block-start: auto !important;
+  inset-block-end: 0 !important;
+  left: 0 !important;
+  right: auto !important;
+  inset-inline-start: 0 !important;
+  inset-inline-end: auto !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  transform: none !important;
+}
+
+.markdown-source-view.mod-cm6 .cm-table-widget .table-wrapper .table-col-btn {
+  left: auto !important;
+  right: 0 !important;
+  inset-inline-start: auto !important;
+  inset-inline-end: 0 !important;
+  top: 0 !important;
+  bottom: auto !important;
+  inset-block-start: 0 !important;
+  inset-block-end: auto !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  transform: none !important;
+}
+
+/* <table> 本体：独立限宽（窄表保持紧凑，宽表受百分比滑块上限控制并在渲染区内横向滚动）
+   统一使用 border-collapse: separate; border-spacing: 0 消除 collapse 模式下 0.5px 边框外溢与吸顶缝隙 */
+.markdown-source-view.mod-cm6 .cm-content > .cm-table-widget table,
+.markdown-preview-view .markdown-preview-section > div:has(> table) > table,
+.markdown-preview-view .markdown-preview-section > .el-table > table {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  border: none !important;
+  table-layout: auto !important;
+  width: max-content !important;
+  max-width: calc(var(--custom-table-max-width) * 0.01 * var(--table-ref-width)) !important;
+  margin: 0 !important;
+}
+
+/* 在 separate 模式下精确重建单线网格，避免双倍边框与边框外溢 */
+.markdown-source-view.mod-cm6 .cm-table-widget table th,
+.markdown-source-view.mod-cm6 .cm-table-widget table td,
+.markdown-preview-view table th,
+.markdown-preview-view table td {
+  border-top: 0 !important;
+  border-left: 0 !important;
+  border-right: var(--table-border-width, 1px) solid var(--table-border-color) !important;
+  border-bottom: var(--table-border-width, 1px) solid var(--table-border-color) !important;
+}
+
+.markdown-source-view.mod-cm6 .cm-table-widget table th:first-child,
+.markdown-source-view.mod-cm6 .cm-table-widget table td:first-child,
+.markdown-preview-view table th:first-child,
+.markdown-preview-view table td:first-child {
+  border-left: var(--table-border-width, 1px) solid var(--table-border-color) !important;
+}
+
+.markdown-source-view.mod-cm6 .cm-table-widget table > thead > tr:first-child > th,
+.markdown-source-view.mod-cm6 .cm-table-widget table > tbody:first-child > tr:first-child > td,
+.markdown-preview-view table > thead > tr:first-child > th,
+.markdown-preview-view table > tbody:first-child > tr:first-child > td {
+  border-top: var(--table-border-width, 1px) solid var(--table-border-color) !important;
+}
+
+/* =========================================================
+   3. 开启高度限制后的统一双向滚动
+   ========================================================= */
+body.custom-table-height-limit .markdown-source-view.mod-cm6 .cm-content > .cm-table-widget .table-wrapper,
+body.custom-table-height-limit .markdown-preview-view .markdown-preview-section > div:has(> table),
+body.custom-table-height-limit .markdown-preview-view .markdown-preview-section > .el-table {
+  max-height: var(--custom-table-max-height) !important;
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+}
+
+/* =========================================================
+   4. 纵向滚动时冻结首行（表头）
+      仅在 <th> 上启用 sticky，配合 separate + border-box 与顶边 0px 精准贴合
+   ========================================================= */
+body.custom-table-sticky-header .markdown-source-view.mod-cm6 .cm-table-widget table > thead,
+body.custom-table-sticky-header .markdown-preview-view table > thead {
+  position: static !important;
+}
+
+body.custom-table-sticky-header .markdown-source-view.mod-cm6 .cm-table-widget table > thead > tr > th,
+body.custom-table-sticky-header .markdown-preview-view table > thead > tr > th {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 3 !important;
+  background-color: var(--background-primary) !important;
+  background-clip: border-box !important;
+  box-shadow: none !important;
+}
+
+/* =========================================================
+   5. 自动强调首行（提高权重覆盖主题默认样式）
+   ========================================================= */
+body.custom-table-style-header .markdown-source-view.mod-cm6 .cm-table-widget table > thead > tr > th,
+body.custom-table-style-header .markdown-preview-view table > thead > tr > th {
+  background-color: var(--custom-table-header-bg) !important;
+  font-weight: 700 !important;
+  color: var(--text-normal) !important;
+  border-bottom: 2px solid color-mix(in srgb, var(--table-border-color) 60%, var(--text-normal)) !important;
+  box-shadow: none !important;
+}
+
+body.custom-table-style-header .markdown-source-view.mod-cm6 .cm-table-widget table > thead > tr > th .cm-line {
+  font-weight: 700 !important;
+  color: var(--text-normal) !important;
+}
+
+/* =========================================================
+   6. 去除单元格编辑聚焦边框（受 Style Settings 开关控制）
+   ========================================================= */
+body.custom-table-hide-outline .markdown-source-view.mod-cm6 .cm-table-widget .table-cell-wrapper.is-selected,
+body.custom-table-hide-outline .markdown-source-view.mod-cm6 .cm-table-widget .table-cell-wrapper:focus-within,
+body.custom-table-hide-outline .markdown-source-view.mod-cm6 .cm-table-widget td.is-selected {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: var(--table-border-color) !important;
+}
+
+body.custom-table-hide-outline .markdown-source-view.mod-cm6 .cm-table-widget th.is-selected {
+  outline: none !important;
+  box-shadow: none !important;
+  border-top-color: var(--table-border-color) !important;
+  border-left-color: var(--table-border-color) !important;
+  border-right-color: var(--table-border-color) !important;
+}
+
+body.custom-table-hide-outline .markdown-source-view.mod-cm6 .cm-table-widget .cm-editor.cm-focused {
+  outline: none !important;
+}

@@ -1,0 +1,32 @@
+/* @settings
+
+name: 正文编辑区行宽调节
+id: line-width-editor
+settings:
+  -
+    id: custom-line-width
+    title: 正文最大行宽 (px)
+    description: 调节开启「缩减栏宽」时的正文参考宽度（Obsidian 默认约为 700px）
+    type: variable-number-slider
+    default: 1000
+    min: 500
+    max: 2000
+    step: 20
+    format: px
+  -
+    id: custom-line-width-full
+    title: 铺满编辑区（取消固定行宽限制）
+    description: 开启后取消固定像素上限，使正文铺满当前编辑窗格宽度
+    type: class-toggle
+    default: false
+
+*/
+
+body {
+  --custom-line-width: 1000px;
+  --file-line-width: var(--custom-line-width);
+}
+
+body.custom-line-width-full {
+  --file-line-width: 9999px;
+}
